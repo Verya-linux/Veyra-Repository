@@ -15,8 +15,10 @@
       </a>
       <nav class="nav">
         <a href="#/">Applications</a>
+        <a href="#/submit">Submit</a>
         <a href="#/about">About</a>
         <a href="https://github.com/Verya-linux/Veyra" target="_blank" rel="noopener">GitHub</a>
+        <span id="auth-nav" class="auth-nav"></span>
       </nav>
     </div>
   </header>
@@ -41,13 +43,68 @@
 
     <section id="view-app" class="view hidden"></section>
 
+    <section id="view-login" class="view hidden">
+      <div class="auth-card">
+        <h1>Sign in</h1>
+        <form id="login-form" class="form">
+          <label>Username <input id="login-username" autocomplete="username" required></label>
+          <label>Password <input id="login-password" type="password" autocomplete="current-password" required></label>
+          <button type="submit" class="btn">Sign in</button>
+          <p class="form-error" id="login-error"></p>
+        </form>
+        <p class="auth-switch">No account? <a href="#/register">Create one</a></p>
+      </div>
+    </section>
+
+    <section id="view-register" class="view hidden">
+      <div class="auth-card">
+        <h1>Create an account</h1>
+        <form id="register-form" class="form">
+          <label>Username <input id="register-username" autocomplete="username" required></label>
+          <label>Password (min 8 characters) <input id="register-password" type="password" autocomplete="new-password" required></label>
+          <button type="submit" class="btn">Create account</button>
+          <p class="form-error" id="register-error"></p>
+        </form>
+        <p class="auth-switch">Already have an account? <a href="#/login">Sign in</a></p>
+      </div>
+    </section>
+
+    <section id="view-submit" class="view hidden">
+      <h1>Submit an application</h1>
+      <p class="muted">Upload a signed <code>.vapply</code> package. Submissions go through
+        three stages: <strong>申請中</strong> → <strong>自動承認 (リポジトリ管理者未確認)</strong> →
+        <strong>確定承認済み (リポジトリ管理者確認済み)</strong>.</p>
+      <div id="submit-need-login" class="notice hidden">
+        You need an account to submit an application. <a href="#/login">Sign in</a> or
+        <a href="#/register">create one</a>.
+      </div>
+      <form id="submit-form" class="form hidden">
+        <label>Package file (.vapply)
+          <input id="submit-file" type="file" accept=".vapply,.vapp" required>
+        </label>
+        <button type="submit" class="btn">Submit</button>
+        <p class="form-error" id="submit-error"></p>
+      </form>
+      <div id="submit-result" class="notice hidden"></div>
+      <h2>My submissions</h2>
+      <div id="my-submissions" class="submission-list"></div>
+    </section>
+
+    <section id="view-admin" class="view hidden">
+      <h1>Administration</h1>
+      <h2>Submissions</h2>
+      <div id="admin-submissions" class="submission-list"></div>
+      <h2>Accounts</h2>
+      <div id="admin-accounts"></div>
+    </section>
+
     <section id="view-about" class="view hidden">
       <h1>About Veyra Repository</h1>
       <p>Veyra Repository is the official application repository for the
         <a href="https://github.com/Verya-linux/Veyra" target="_blank" rel="noopener">Veyra</a>
         universal Linux application runtime.</p>
       <h2>Add this repository</h2>
-      <pre class="code-block"><code>veyr repo add https://192.168.1.16:8081/ --yes
+      <pre class="code-block"><code>veyr repo add http://192.168.1.16:8081 --yes
 veyr repo refresh
 veyr search hello
 veyr install org.example.HelloWorld</code></pre>

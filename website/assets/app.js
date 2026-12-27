@@ -1,28 +1,126 @@
-// Veyra Repository website — client-side catalog browser.
-// Loads catalog.json from the repository and renders a searchable list.
+// Veyra Repository website — catalog browser, accounts, and submissions.
+//
+// The catalog is served from the repository metadata directory. Account and
+// submission operations talk to the submission API (default: same host, port
+// 8082; override with window.VEYRA_API_BASE).
 
 (function () {
   "use strict";
+
+  const API_BASE =
+    window.VEYRA_API_BASE ||
+    (location.protocol + "//" + location.hostname + ":8083");
 
   const state = {
     catalog: null,
     query: "",
     category: null,
+    token: localStorage.getItem("veyra_token") || null,
+    user: null,
   };
 
   const els = {
     home: document.getElementById("view-home"),
     app: document.getElementById("view-app"),
     about: document.getElementById("view-about"),
+    login: document.getElementById("view-login"),
+    register: document.getElementById("view-register"),
+    submit: document.getElementById("view-submit"),
+    admin: document.getElementById("view-admin"),
     search: document.getElementById("search-input"),
     filters: document.getElementById("category-filters"),
     grid: document.getElementById("app-grid"),
     meta: document.getElementById("results-meta"),
     empty: document.getElementById("empty-state"),
+    authNav: document.getElementById("auth-nav"),
   };
 
-  // The catalog is served from the repository metadata directory.
   const CATALOG_URL = "veyra/metadata/catalog.json";
+
+  // ---------------------------------------------------------------------
+  // API helpers
+  // ---------------------------------------------------------------------
+
+  async function api(method, path, body) {
+    const headers = { "Content-Type": "application/json" };
+    if (state.token) headers["Authorization"] = "Bearer " + state.token;
+    const res = await fetch(API_BASE + path, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+    if (!res.ok) {
+      const msg = (data && data.error) || "HTTP " + res.status;
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  async function refreshUser() {
+    if (!state.token) {
+      state.user = null;
+      renderAuthNav();
+      return;
+    }
+    try {
+      const data = await api("GET", "/api/me");
+      state.user = data.user;
+    } catch (e) {
+      state.token = null;
+      localStorage.removeItem("veyra_token");
+      state.user = null;
+    }
+    renderAuthNav();
+  }
+
+  function renderAuthNav() {
+    if (!els.authNav) return;
+    els.authNav.innerHTML = "";
+    if (state.user) {
+      const name = document.createElement("span");
+      name.className = "auth-user";
+      name.textContent = state.user.username + (state.user.is_admin ? " (admin)" : "");
+      els.authNav.appendChild(name);
+      if (state.user.is_admin) {
+        const admin = document.createElement("a");
+        admin.href = "#/admin";
+        admin.textContent = "Admin";
+        els.authNav.appendChild(admin);
+      }
+      const out = document.createElement("a");
+      out.href = "#/";
+      out.textContent = "Sign out";
+      out.onclick = async (e) => {
+        e.preventDefault();
+        try { await api("POST", "/api/logout", {}); } catch (err) { /* ignore */ }
+        state.token = null;
+        state.user = null;
+        localStorage.removeItem("veyra_token");
+        renderAuthNav();
+        location.hash = "#/";
+      };
+      els.authNav.appendChild(out);
+    } else {
+      const login = document.createElement("a");
+      login.href = "#/login";
+      login.textContent = "Sign in";
+      els.authNav.appendChild(login);
+      const reg = document.createElement("a");
+      reg.href = "#/register";
+      reg.textContent = "Register";
+      els.authNav.appendChild(reg);
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Catalog
+  // ---------------------------------------------------------------------
 
   async function loadCatalog() {
     try {
@@ -248,6 +346,219 @@
     els.app.innerHTML = parts.join("");
   }
 
+  // ---------------------------------------------------------------------
+  // Auth views
+  // ---------------------------------------------------------------------
+
+  function setupAuthForms() {
+    const loginForm = document.getElementById("login-form");
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("login-error");
+      errEl.textContent = "";
+      try {
+        const data = await api("POST", "/api/login", {
+          username: document.getElementById("login-username").value,
+          password: document.getElementById("login-password").value,
+        });
+        state.token = data.token;
+        state.user = data.user;
+        localStorage.setItem("veyra_token", data.token);
+        renderAuthNav();
+        location.hash = "#/submit";
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+
+    const regForm = document.getElementById("register-form");
+    regForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("register-error");
+      errEl.textContent = "";
+      try {
+        const data = await api("POST", "/api/register", {
+          username: document.getElementById("register-username").value,
+          password: document.getElementById("register-password").value,
+        });
+        state.token = data.token;
+        state.user = data.user;
+        localStorage.setItem("veyra_token", data.token);
+        renderAuthNav();
+        location.hash = "#/submit";
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // Submit view
+  // ---------------------------------------------------------------------
+
+  function statusBadge(status, label) {
+    const cls = "badge badge-" + status;
+    return '<span class="' + cls + '">' + escapeHtml(label || status) + "</span>";
+  }
+
+  function renderSubmission(s, admin) {
+    const parts = [];
+    parts.push('<div class="submission">');
+    parts.push('<div class="submission-head">');
+    parts.push("<strong>" + escapeHtml(s.name || s.app_id || s.filename) + "</strong>");
+    parts.push('<span class="app-id">' + escapeHtml((s.app_id || "?") + " " + (s.version || "")) + "</span>");
+    parts.push(statusBadge(s.status, s.status_label));
+    parts.push("</div>");
+    parts.push('<div class="submission-meta">by ' + escapeHtml(s.submitted_by) + " · " + escapeHtml(s.submitted_at || "") + "</div>");
+    if (s.auto_check && s.auto_check.reasons && s.auto_check.reasons.length) {
+      parts.push('<ul class="reasons">');
+      for (const r of s.auto_check.reasons) {
+        parts.push("<li>" + escapeHtml(r) + "</li>");
+      }
+      parts.push("</ul>");
+    }
+    if (s.reject_reason) {
+      parts.push('<div class="form-error">Rejected: ' + escapeHtml(s.reject_reason) + "</div>");
+    }
+    if (admin) {
+      parts.push('<div class="submission-actions">');
+      if (s.status !== "confirmed") {
+        parts.push('<button class="btn btn-small" data-action="confirm" data-id="' + escapeAttr(s.submission_id) + '">Confirm &amp; publish</button>');
+      }
+      if (s.status !== "rejected") {
+        parts.push('<button class="btn btn-small btn-danger" data-action="reject" data-id="' + escapeAttr(s.submission_id) + '">Reject</button>');
+      }
+      parts.push("</div>");
+    }
+    parts.push("</div>");
+    return parts.join("");
+  }
+
+  async function renderSubmitView() {
+    const needLogin = document.getElementById("submit-need-login");
+    const form = document.getElementById("submit-form");
+    const result = document.getElementById("submit-result");
+    const list = document.getElementById("my-submissions");
+    result.classList.add("hidden");
+    list.innerHTML = "";
+
+    if (!state.user) {
+      needLogin.classList.remove("hidden");
+      form.classList.add("hidden");
+      return;
+    }
+    needLogin.classList.add("hidden");
+    form.classList.remove("hidden");
+
+    try {
+      const data = await api("GET", "/api/submissions");
+      const subs = data.submissions || [];
+      if (subs.length === 0) {
+        list.innerHTML = '<p class="muted">No submissions yet.</p>';
+      } else {
+        list.innerHTML = subs.map((s) => renderSubmission(s, false)).join("");
+      }
+    } catch (err) {
+      list.innerHTML = '<p class="form-error">' + escapeHtml(err.message) + "</p>";
+    }
+  }
+
+  function setupSubmitForm() {
+    const form = document.getElementById("submit-form");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("submit-error");
+      const result = document.getElementById("submit-result");
+      errEl.textContent = "";
+      result.classList.add("hidden");
+      const fileInput = document.getElementById("submit-file");
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        errEl.textContent = "Choose a package file first.";
+        return;
+      }
+      try {
+        const buf = await file.arrayBuffer();
+        let binary = "";
+        const bytes = new Uint8Array(buf);
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        const b64 = btoa(binary);
+        const data = await api("POST", "/api/submit", {
+          filename: file.name,
+          package: b64,
+        });
+        const s = data.submission;
+        result.classList.remove("hidden");
+        result.innerHTML =
+          "Submitted <strong>" + escapeHtml(s.name || s.filename) + "</strong> — " +
+          statusBadge(s.status, s.status_label);
+        fileInput.value = "";
+        await renderSubmitView();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // Admin view
+  // ---------------------------------------------------------------------
+
+  async function renderAdminView() {
+    const list = document.getElementById("admin-submissions");
+    const accountsEl = document.getElementById("admin-accounts");
+    list.innerHTML = "";
+    accountsEl.innerHTML = "";
+    if (!state.user || !state.user.is_admin) {
+      list.innerHTML = '<p class="form-error">Administrator account required.</p>';
+      return;
+    }
+    try {
+      const data = await api("GET", "/api/submissions");
+      const subs = data.submissions || [];
+      if (subs.length === 0) {
+        list.innerHTML = '<p class="muted">No submissions.</p>';
+      } else {
+        list.innerHTML = subs.map((s) => renderSubmission(s, true)).join("");
+        list.querySelectorAll("button[data-action]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-id");
+            const action = btn.getAttribute("data-action");
+            let body = {};
+            if (action === "reject") {
+              const reason = prompt("Rejection reason:");
+              if (reason === null) return;
+              body = { reason };
+            }
+            try {
+              await api("POST", "/api/admin/submissions/" + id + "/" + action, body);
+              await renderAdminView();
+            } catch (err) {
+              alert(err.message);
+            }
+          });
+        });
+      }
+      const acc = await api("GET", "/api/admin/accounts");
+      const rows = (acc.accounts || []).map((a) =>
+        "<tr><td>" + escapeHtml(a.username) + "</td><td>" + (a.is_admin ? "admin" : "user") +
+        "</td><td>" + escapeHtml(a.created_at || "") + "</td></tr>"
+      );
+      accountsEl.innerHTML =
+        '<table class="meta-table"><tr><td>Username</td><td>Role</td><td>Created</td></tr>' +
+        rows.join("") + "</table>";
+    } catch (err) {
+      list.innerHTML = '<p class="form-error">' + escapeHtml(err.message) + "</p>";
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Utilities and routing
+  // ---------------------------------------------------------------------
+
   function escapeHtml(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;")
@@ -265,9 +576,9 @@
 
   function route() {
     const hash = location.hash || "#/";
-    els.home.classList.add("hidden");
-    els.app.classList.add("hidden");
-    els.about.classList.add("hidden");
+    for (const v of [els.home, els.app, els.about, els.login, els.register, els.submit, els.admin]) {
+      v.classList.add("hidden");
+    }
 
     if (hash.startsWith("#/app/")) {
       const id = decodeURIComponent(hash.slice("#/app/".length));
@@ -275,6 +586,16 @@
       renderApp(id);
     } else if (hash === "#/about") {
       els.about.classList.remove("hidden");
+    } else if (hash === "#/login") {
+      els.login.classList.remove("hidden");
+    } else if (hash === "#/register") {
+      els.register.classList.remove("hidden");
+    } else if (hash === "#/submit") {
+      els.submit.classList.remove("hidden");
+      renderSubmitView();
+    } else if (hash === "#/admin") {
+      els.admin.classList.remove("hidden");
+      renderAdminView();
     } else {
       els.home.classList.remove("hidden");
       renderGrid();
@@ -285,6 +606,9 @@
   async function init() {
     await loadCatalog();
     renderFilters();
+    setupAuthForms();
+    setupSubmitForm();
+    await refreshUser();
     els.search.addEventListener("input", () => {
       state.query = els.search.value;
       renderGrid();

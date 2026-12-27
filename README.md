@@ -5,7 +5,8 @@ distribution system.
 
 > **Status:** Official repository is live on the LAN at
 > <http://192.168.1.16:8081/>. The website is a static, searchable catalog
-> served from the same origin as the repository metadata.
+> served from the same origin as the repository metadata. Application
+> submissions are handled by the submission server on port `8083`.
 
 ---
 
@@ -15,6 +16,7 @@ This repository contains:
 
 - The official Veyra repository (OCI Image Layout + TUF metadata).
 - The official website for browsing and discovering Veyra applications.
+- The submission server for application accounts and package submissions.
 - Tooling for publishing, signing, and mirroring packages.
 - Deployment scripts for the official repository host.
 
@@ -47,6 +49,9 @@ reads `veyra/metadata/catalog.json` from the repository and renders:
 - Application detail pages with version, architecture, license, Runtime,
   execution modes, and human-readable permissions.
 - Install instructions for the `veyr` CLI.
+- Account registration and sign-in.
+- A submission form for uploading `.vapply` packages.
+- An administration view for reviewing and confirming submissions.
 
 The site is served from the repository root, so the catalog and TUF metadata
 are available at the same origin:
@@ -59,12 +64,61 @@ http://192.168.1.16:8081/veyra/tuf/root.json
 
 ---
 
+## Submission workflow
+
+Applications are submitted through the submission server
+([admin/server.py](admin/server.py), port `8083`). The first account created
+on the server becomes the administrator.
+
+Submissions move through three stages:
+
+| Stage | Status | Label | Meaning |
+|---|---|---|---|
+| 1 | `pending` | 申請中 | Submitted; automatic checks failed or are incomplete |
+| 2 | `auto_approved` | 自動承認 (リポジトリ管理者未確認) | Automatic checks passed; awaiting administrator confirmation |
+| 3 | `confirmed` | 確定承認済み (リポジトリ管理者確認済み) | Confirmed by the administrator and published to the repository |
+
+Automatic checks verify the VAPP archive, checksums, manifest identity, and
+that the package is signed. A submission that passes all checks enters
+`auto_approved`; one that fails stays `pending` with the reasons listed. An
+administrator can confirm a submission (which publishes it and rebuilds the
+repository) or reject it.
+
+### API
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/register` | Create an account (first account becomes admin) |
+| `POST` | `/api/login` | Sign in and receive a bearer token |
+| `POST` | `/api/logout` | Sign out |
+| `GET` | `/api/me` | Current account |
+| `POST` | `/api/submit` | Submit a base64-encoded package |
+| `GET` | `/api/submissions` | List submissions (own, or all for admin) |
+| `GET` | `/api/submissions/<id>` | Get one submission |
+| `POST` | `/api/admin/submissions/<id>/confirm` | Confirm and publish (admin) |
+| `POST` | `/api/admin/submissions/<id>/reject` | Reject (admin) |
+| `GET` | `/api/admin/accounts` | List accounts (admin) |
+
+### Running the server
+
+```
+python3 admin/server.py --port 8083
+```
+
+Environment variables: `VEYRA_DATA`, `VEYRA_REPO_DIR`, `VEYRA_WEBSITE_DIR`,
+`VEYRA_PACKAGES_DIR`, `VEYRA_KEY_FILE`, `VEYRA_REPO_BUILD`, `VEYRA_REPO_NAME`,
+`VEYRA_REPO_BASE_URL`.
+
+---
+
 ## Layout
 
 ```
 Veyra-Repository/
 ├── LICENSE
 ├── README.md
+├── admin/
+│   └── server.py
 ├── docs/
 │   └── architecture.md
 ├── scripts/
