@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Veyra Repository — Applications</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#/">
+        <span class="brand-mark">V</span>
+        <span class="brand-name">Veyra Repository</span>
+      </a>
+      <nav class="nav">
+        <a href="#/">Applications</a>
+        <a href="#/about">About</a>
+        <a href="https://github.com/Verya-linux/Veyra" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" id="app">
+    <section id="view-home" class="view">
+      <div class="hero">
+        <h1>Applications for Veyra</h1>
+        <p class="hero-sub">Universal Linux applications. Build once, run anywhere.</p>
+        <div class="search-box">
+          <input id="search-input" type="search" placeholder="Search applications by name, ID, or category…" autocomplete="off" aria-label="Search applications">
+        </div>
+        <div class="filters" id="category-filters"></div>
+      </div>
+      <div id="results-meta" class="results-meta"></div>
+      <div id="app-grid" class="app-grid"></div>
+      <div id="empty-state" class="empty-state hidden">
+        <h2>No applications found</h2>
+        <p>Try a different search term or clear the category filter.</p>
+      </div>
+    </section>
+
+    <section id="view-app" class="view hidden"></section>
+
+    <section id="view-about" class="view hidden">
+      <h1>About Veyra Repository</h1>
+      <p>Veyra Repository is the official application repository for the
+        <a href="https://github.com/Verya-linux/Veyra" target="_blank" rel="noopener">Veyra</a>
+        universal Linux application runtime.</p>
+      <h2>Add this repository</h2>
+      <pre class="code-block"><code>veyr repo add https://192.168.1.16:8081/ --yes
+veyr repo refresh
+veyr search hello
+veyr install org.example.HelloWorld</code></pre>
+      <h2>Trust</h2>
+      <p>Repository metadata is signed with TUF (root, targets, snapshot, timestamp)
+        and packages are verified against the targets metadata before installation.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>Veyra Repository — Apache-2.0</span>
+      <span class="footer-links">
+        <a href="https://github.com/Verya-linux/Veyra" target="_blank" rel="noopener">Veyra</a>
+        <a href="https://github.com/Verya-linux/Veyra-Repository" target="_blank" rel="noopener">Veyra-Repository</a>
+      </span>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
