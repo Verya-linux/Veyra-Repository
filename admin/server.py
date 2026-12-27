@@ -4,14 +4,14 @@
 Provides account registration/login and a three-stage application submission
 workflow:
 
-  1. pending        — 申請中 (submitted, awaiting automatic checks)
-  2. auto_approved  — 自動承認 (リポジトリ管理者未確認)
-  3. confirmed      — 確定承認済み (リポジトリ管理者確認済み, published)
+  1. pending        — submitted; automatic checks failed or are incomplete
+  2. auto_approved  — automatic checks passed; awaiting administrator confirmation
+  3. confirmed      — confirmed by the repository administrator and published
 
 The first account created on the server becomes the administrator.
 
 Run:
-    python3 server.py --port 8082
+    python3 server.py --port 8083
 """
 
 import argparse
@@ -51,7 +51,9 @@ REPO_BUILD = os.environ.get(
     "VEYRA_REPO_BUILD", "/home/suiren/veyra-src/target/release/veyra-repo-build"
 )
 REPO_NAME = os.environ.get("VEYRA_REPO_NAME", "official")
-REPO_BASE_URL = os.environ.get("VEYRA_REPO_BASE_URL", "http://192.168.1.16:8081")
+REPO_BASE_URL = os.environ.get(
+    "VEYRA_REPO_BASE_URL", "https://veyra-repo.studio-nosa.live"
+)
 MAX_UPLOAD = 64 * 1024 * 1024  # 64 MiB
 
 STATUS_PENDING = "pending"
@@ -60,10 +62,10 @@ STATUS_CONFIRMED = "confirmed"
 STATUS_REJECTED = "rejected"
 
 STATUS_LABELS = {
-    STATUS_PENDING: "申請中",
-    STATUS_AUTO_APPROVED: "自動承認 (リポジトリ管理者未確認)",
-    STATUS_CONFIRMED: "確定承認済み (リポジトリ管理者確認済み)",
-    STATUS_REJECTED: "却下",
+    STATUS_PENDING: "Pending",
+    STATUS_AUTO_APPROVED: "Auto-approved (awaiting repository administrator)",
+    STATUS_CONFIRMED: "Confirmed (repository administrator verified)",
+    STATUS_REJECTED: "Rejected",
 }
 
 _lock = threading.Lock()
@@ -269,8 +271,6 @@ def rebuild_repository():
         for f in os.listdir(PACKAGES_DIR)
         if f.endswith(".vapply") or f.endswith(".vapp")
     )
-    if not packages:
-        raise RuntimeError("no packages to publish")
 
     tmp = tempfile.mkdtemp(prefix="veyra-repo-", dir=os.path.dirname(REPO_DIR))
     try:

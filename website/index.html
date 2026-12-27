@@ -14,11 +14,15 @@
         <span class="brand-name">Veyra Repository</span>
       </a>
       <nav class="nav">
-        <a href="#/">Applications</a>
-        <a href="#/submit">Submit</a>
-        <a href="#/about">About</a>
+        <a href="#/" data-i18n="nav.applications">Applications</a>
+        <a href="#/submit" data-i18n="nav.submit">Submit</a>
+        <a href="#/about" data-i18n="nav.about">About</a>
         <a href="https://github.com/Verya-linux/Veyra" target="_blank" rel="noopener">GitHub</a>
         <span id="auth-nav" class="auth-nav"></span>
+        <span class="lang-switch" id="lang-switch">
+          <button type="button" data-lang="en">EN</button>
+          <button type="button" data-lang="ja">日本語</button>
+        </span>
       </nav>
     </div>
   </header>
@@ -26,18 +30,18 @@
   <main class="container" id="app">
     <section id="view-home" class="view">
       <div class="hero">
-        <h1>Applications for Veyra</h1>
-        <p class="hero-sub">Universal Linux applications. Build once, run anywhere.</p>
+        <h1 data-i18n="home.title">Applications for Veyra</h1>
+        <p class="hero-sub" data-i18n="home.subtitle">Universal Linux applications. Build once, run anywhere.</p>
         <div class="search-box">
-          <input id="search-input" type="search" placeholder="Search applications by name, ID, or category…" autocomplete="off" aria-label="Search applications">
+          <input id="search-input" type="search" data-i18n-placeholder="home.search_placeholder" placeholder="Search applications by name, ID, or category…" autocomplete="off" aria-label="Search applications">
         </div>
         <div class="filters" id="category-filters"></div>
       </div>
       <div id="results-meta" class="results-meta"></div>
       <div id="app-grid" class="app-grid"></div>
       <div id="empty-state" class="empty-state hidden">
-        <h2>No applications found</h2>
-        <p>Try a different search term or clear the category filter.</p>
+        <h2 data-i18n="home.empty_title">No applications found</h2>
+        <p data-i18n="home.empty_text">Try a different search term or clear the category filter.</p>
       </div>
     </section>
 
@@ -45,72 +49,69 @@
 
     <section id="view-login" class="view hidden">
       <div class="auth-card">
-        <h1>Sign in</h1>
+        <h1 data-i18n="auth.sign_in">Sign in</h1>
         <form id="login-form" class="form">
-          <label>Username <input id="login-username" autocomplete="username" required></label>
-          <label>Password <input id="login-password" type="password" autocomplete="current-password" required></label>
-          <button type="submit" class="btn">Sign in</button>
+          <label><span data-i18n="auth.username">Username</span> <input id="login-username" autocomplete="username" required></label>
+          <label><span data-i18n="auth.password">Password</span> <input id="login-password" type="password" autocomplete="current-password" required></label>
+          <button type="submit" class="btn" data-i18n="auth.sign_in_btn">Sign in</button>
           <p class="form-error" id="login-error"></p>
         </form>
-        <p class="auth-switch">No account? <a href="#/register">Create one</a></p>
+        <p class="auth-switch"><span data-i18n="auth.no_account">No account?</span> <a href="#/register" data-i18n="auth.create_one">Create one</a></p>
       </div>
     </section>
 
     <section id="view-register" class="view hidden">
       <div class="auth-card">
-        <h1>Create an account</h1>
+        <h1 data-i18n="auth.create_account">Create an account</h1>
         <form id="register-form" class="form">
-          <label>Username <input id="register-username" autocomplete="username" required></label>
-          <label>Password (min 8 characters) <input id="register-password" type="password" autocomplete="new-password" required></label>
-          <button type="submit" class="btn">Create account</button>
+          <label><span data-i18n="auth.username">Username</span> <input id="register-username" autocomplete="username" required></label>
+          <label><span data-i18n="auth.password_hint">Password (min 8 characters)</span> <input id="register-password" type="password" autocomplete="new-password" required></label>
+          <button type="submit" class="btn" data-i18n="auth.create_btn">Create account</button>
           <p class="form-error" id="register-error"></p>
         </form>
-        <p class="auth-switch">Already have an account? <a href="#/login">Sign in</a></p>
+        <p class="auth-switch"><span data-i18n="auth.have_account">Already have an account?</span> <a href="#/login" data-i18n="auth.sign_in">Sign in</a></p>
       </div>
     </section>
 
     <section id="view-submit" class="view hidden">
-      <h1>Submit an application</h1>
-      <p class="muted">Upload a signed <code>.vapply</code> package. Submissions go through
-        three stages: <strong>申請中</strong> → <strong>自動承認 (リポジトリ管理者未確認)</strong> →
-        <strong>確定承認済み (リポジトリ管理者確認済み)</strong>.</p>
+      <h1 data-i18n="submit.title">Submit an application</h1>
+      <p class="muted" data-i18n="submit.desc">Upload a signed .vapply package. Submissions go through three stages: Pending → Auto-approved (awaiting repository administrator) → Confirmed (repository administrator verified).</p>
       <div id="submit-need-login" class="notice hidden">
-        You need an account to submit an application. <a href="#/login">Sign in</a> or
-        <a href="#/register">create one</a>.
+        <span data-i18n="submit.need_login">You need an account to submit an application.</span>
+        <a href="#/login" data-i18n="auth.sign_in">Sign in</a>
+        <span data-i18n="submit.or">or</span>
+        <a href="#/register" data-i18n="auth.create_one">Create one</a>.
       </div>
       <form id="submit-form" class="form hidden">
-        <label>Package file (.vapply)
+        <label><span data-i18n="submit.file_label">Package file (.vapply)</span>
           <input id="submit-file" type="file" accept=".vapply,.vapp" required>
         </label>
-        <button type="submit" class="btn">Submit</button>
+        <button type="submit" class="btn" data-i18n="submit.submit_btn">Submit</button>
         <p class="form-error" id="submit-error"></p>
       </form>
       <div id="submit-result" class="notice hidden"></div>
-      <h2>My submissions</h2>
+      <h2 data-i18n="submit.my_submissions">My submissions</h2>
       <div id="my-submissions" class="submission-list"></div>
     </section>
 
     <section id="view-admin" class="view hidden">
-      <h1>Administration</h1>
-      <h2>Submissions</h2>
+      <h1 data-i18n="admin.title">Administration</h1>
+      <h2 data-i18n="admin.submissions">Submissions</h2>
       <div id="admin-submissions" class="submission-list"></div>
-      <h2>Accounts</h2>
+      <h2 data-i18n="admin.accounts">Accounts</h2>
       <div id="admin-accounts"></div>
     </section>
 
     <section id="view-about" class="view hidden">
-      <h1>About Veyra Repository</h1>
-      <p>Veyra Repository is the official application repository for the
-        <a href="https://github.com/Verya-linux/Veyra" target="_blank" rel="noopener">Veyra</a>
-        universal Linux application runtime.</p>
-      <h2>Add this repository</h2>
-      <pre class="code-block"><code>veyr repo add http://192.168.1.16:8081 --yes
+      <h1 data-i18n="about.title">About Veyra Repository</h1>
+      <p data-i18n="about.p1">Veyra Repository is the official application repository for the Veyra universal Linux application runtime.</p>
+      <h2 data-i18n="about.add_repo">Add this repository</h2>
+      <pre class="code-block"><code>veyr repo add https://veyra-repo.studio-nosa.live --yes
 veyr repo refresh
 veyr search hello
 veyr install org.example.HelloWorld</code></pre>
-      <h2>Trust</h2>
-      <p>Repository metadata is signed with TUF (root, targets, snapshot, timestamp)
-        and packages are verified against the targets metadata before installation.</p>
+      <h2 data-i18n="about.trust_title">Trust</h2>
+      <p data-i18n="about.trust_p">Repository metadata is signed with TUF (root, targets, snapshot, timestamp) and packages are verified against the targets metadata before installation.</p>
     </section>
   </main>
 

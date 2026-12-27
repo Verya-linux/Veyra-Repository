@@ -3,10 +3,11 @@
 Official repository infrastructure and website for the Veyra application
 distribution system.
 
-> **Status:** Official repository is live on the LAN at
-> <http://192.168.1.16:8081/>. The website is a static, searchable catalog
-> served from the same origin as the repository metadata. Application
-> submissions are handled by the submission server on port `8083`.
+> **Status:** Official repository is published at
+> <https://veyra-repo.studio-nosa.live/> via Cloudflare Tunnel. The website is
+> a static, searchable catalog served from the same origin as the repository
+> metadata. Application submissions are handled by the submission server and
+> proxied under the same origin at `/api/`.
 
 ---
 
@@ -52,15 +53,20 @@ reads `veyra/metadata/catalog.json` from the repository and renders:
 - Account registration and sign-in.
 - A submission form for uploading `.vapply` packages.
 - An administration view for reviewing and confirming submissions.
+- A language switcher (English / 日本語).
 
 The site is served from the repository root, so the catalog and TUF metadata
 are available at the same origin:
 
 ```
-http://192.168.1.16:8081/
-http://192.168.1.16:8081/veyra/metadata/catalog.json
-http://192.168.1.16:8081/veyra/tuf/root.json
+https://veyra-repo.studio-nosa.live/
+https://veyra-repo.studio-nosa.live/veyra/metadata/catalog.json
+https://veyra-repo.studio-nosa.live/veyra/tuf/root.json
 ```
+
+The submission API is proxied under the same origin at `/api/` by nginx, so the
+website does not need a separate port or CORS configuration when published
+through Cloudflare Tunnel.
 
 ---
 
@@ -74,9 +80,9 @@ Submissions move through three stages:
 
 | Stage | Status | Label | Meaning |
 |---|---|---|---|
-| 1 | `pending` | 申請中 | Submitted; automatic checks failed or are incomplete |
-| 2 | `auto_approved` | 自動承認 (リポジトリ管理者未確認) | Automatic checks passed; awaiting administrator confirmation |
-| 3 | `confirmed` | 確定承認済み (リポジトリ管理者確認済み) | Confirmed by the administrator and published to the repository |
+| 1 | `pending` | Pending | Submitted; automatic checks failed or are incomplete |
+| 2 | `auto_approved` | Auto-approved (awaiting repository administrator) | Automatic checks passed; awaiting administrator confirmation |
+| 3 | `confirmed` | Confirmed (repository administrator verified) | Confirmed by the administrator and published to the repository |
 
 Automatic checks verify the VAPP archive, checksums, manifest identity, and
 that the package is signed. A submission that passes all checks enters
@@ -118,6 +124,7 @@ Veyra-Repository/
 ├── LICENSE
 ├── README.md
 ├── admin/
+│   ├── nginx.conf
 │   └── server.py
 ├── docs/
 │   └── architecture.md
@@ -142,11 +149,11 @@ cargo run -p veyra-repo-build -- \
   --name official \
   --repo-type official \
   --description "Official Veyra application repository" \
-  --homepage "http://192.168.1.16:8081/" \
+  --homepage "https://veyra-repo.studio-nosa.live/" \
   --priority 100 \
   --key-file ./key.hex \
   --website ./website \
-  --base-url "http://192.168.1.16:8081" \
+  --base-url "https://veyra-repo.studio-nosa.live" \
   ./packages/*.vapply
 ```
 
@@ -164,8 +171,19 @@ The official repository is deployed to `192.168.1.16` and served by an
 docker run -d --name veyra-repo --restart unless-stopped \
   -p 8081:80 \
   -v /home/suiren/veyra-repo:/usr/share/nginx/html:ro \
+  -v /home/suiren/veyra-nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro \
   nginx:alpine
 ```
+
+The nginx configuration ([admin/nginx.conf](admin/nginx.conf)) serves the static
+site and proxies `/api/` to the submission server on the host (`172.17.0.1:8083`).
+
+### Cloudflare Tunnel
+
+The public hostname `veyra-repo.studio-nosa.live` is routed to the nginx
+container on port `8081` by a Cloudflare Tunnel. The tunnel configuration is
+managed separately on the host; the repository only needs the nginx container
+to be reachable on `127.0.0.1:8081`.
 
 See [scripts/deploy.sh](scripts/deploy.sh) for the deployment helper.
 
@@ -174,7 +192,7 @@ See [scripts/deploy.sh](scripts/deploy.sh) for the deployment helper.
 ## Using the repository
 
 ```
-veyr repo add http://192.168.1.16:8081 --yes
+veyr repo add https://veyra-repo.studio-nosa.live --yes
 veyr repo refresh
 veyr search editor
 veyr install org.example.Editor
